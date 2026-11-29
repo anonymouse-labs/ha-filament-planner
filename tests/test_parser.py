@@ -204,6 +204,12 @@ def test_round_trip_dict() -> None:
         ("12_Gear_BOX_spare-links v2.3mf", "12gearboxsparelinksv2"),
         ("/data/Metadata/Plate_1.gcode", "plate1"),
         (r"C:\prints\Box.gcode.3mf", "box"),
+        # Printer subtask: file name, then '_' and the plate name.
+        (
+            "09 Deksel prullenbak_Volvo.gcode_Volvo.3mf",
+            "09dekselprullenbakvolvo",
+        ),
+        ("09 Deksel prullenbak_Volvo.gcode_Volvo", "09dekselprullenbakvolvo"),
         ("  ", ""),
     ],
 )

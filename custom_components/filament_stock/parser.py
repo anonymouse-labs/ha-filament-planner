@@ -130,16 +130,12 @@ class ParsedFile:
         )
 
 
-_NAME_SUFFIXES = (".gcode.3mf", ".3mf", ".gcode")
-
-
 def normalize_name(name: str) -> str:
     """File name for matching: base name, lower case, no suffix, only alnum."""
     value = name.replace("\\", "/").rsplit("/", 1)[-1].strip().lower()
-    for suffix in _NAME_SUFFIXES:
-        if value.endswith(suffix):
-            value = value[: -len(suffix)]
-            break
+    # Bambu Studio adds the plate name after '.gcode': 'x.gcode_Plate.3mf'.
+    value = value.split(".gcode", 1)[0]
+    value = value.removesuffix(".3mf")
     return "".join(ch for ch in value if ch.isalnum())
 
 

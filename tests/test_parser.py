@@ -23,6 +23,23 @@ def test_reference_plate() -> None:
     assert sum(result.usage().values()) == pytest.approx(26.14)
 
 
+def test_print_time_per_plate_and_roundtrip() -> None:
+    result = parse_3mf(
+        build_3mf(slice_info([REFERENCE_PLATE, REFERENCE_PLATE], prediction=5400))
+    )
+    assert [p.seconds for p in result.plates] == [5400, 5400]
+    assert result.seconds() == 10800
+    assert ParsedFile.from_dict(result.as_dict()).seconds() == 10800
+    # Files without a time (older parse, or none in the file) count as zero.
+    assert parse_3mf(build_3mf(slice_info([REFERENCE_PLATE]))).seconds() == 0
+    assert (
+        ParsedFile.from_dict(
+            {"status": "ok", "plates": [{"index": 1, "filaments": []}]}
+        ).seconds()
+        == 0
+    )
+
+
 def test_multiple_plates_and_plate_usage() -> None:
     data = build_3mf(slice_info([REFERENCE_PLATE, [("PETG", "#ff0000", 5.0)]]))
     result = parse_3mf(data)

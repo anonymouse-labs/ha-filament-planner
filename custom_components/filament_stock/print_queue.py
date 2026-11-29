@@ -96,6 +96,10 @@ class QueueData:
     def plates(self) -> int:
         return sum(len(f.parsed.plates) for f in self.sliced if f.parsed)
 
+    def seconds(self) -> int:
+        """Estimated print time over every sliced file."""
+        return sum(f.parsed.seconds() for f in self.sliced if f.parsed)
+
     def usage(self) -> dict[UsageKey, float]:
         """Grams per (material, color, filament id) over every sliced file."""
         totals: dict[UsageKey, float] = {}

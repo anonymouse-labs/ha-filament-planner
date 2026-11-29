@@ -135,15 +135,25 @@ class _FixedSensor(FilamentStockEntity, SensorEntity):
         return self.spec.attrs(self.manager) if self.spec.attrs else None
 
 
+def _duration(seconds: int) -> str:
+    """Print time as H:MM, hours not capped at 24."""
+    hours, rest = divmod(seconds, 3600)
+    return f"{hours}:{rest // 60:02d}"
+
+
 def _queue_attrs(manager: StockManager) -> dict[str, Any]:
     queue = manager.queue.data
     return {
         "folder": queue.folder_name,
+        "total_seconds": queue.seconds(),
+        "total_duration": _duration(queue.seconds()),
         "files": [
             {
                 "name": f.name,
                 "plates": len(f.parsed.plates),
                 "grams": round(sum(f.parsed.usage().values()), 1),
+                "seconds": f.parsed.seconds(),
+                "duration": _duration(f.parsed.seconds()),
             }
             for f in sorted(queue.sliced, key=lambda f: f.name)
             if f.parsed

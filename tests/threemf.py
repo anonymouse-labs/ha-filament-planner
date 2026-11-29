@@ -8,9 +8,12 @@ import zipfile
 SLICE_INFO = "Metadata/slice_info.config"
 
 
-def slice_info(plates: list[list[tuple]], index: bool = True) -> str:
+def slice_info(
+    plates: list[list[tuple]], index: bool = True, prediction: int | None = None
+) -> str:
     """slice_info.config XML. Each plate is a list of (type, color, grams) or
-    (type, color, grams, filament profile id)."""
+    (type, color, grams, filament profile id). `prediction` is the print time in
+    seconds of every plate."""
     parts = ['<?xml version="1.0" encoding="UTF-8"?>', "<config>"]
     for number, filaments in enumerate(plates, start=1):
         parts.append("  <plate>")
@@ -18,6 +21,8 @@ def slice_info(plates: list[list[tuple]], index: bool = True) -> str:
             parts.append(f'    <metadata key="index" value="{number}"/>')
         weight = round(sum(f[2] for f in filaments), 2)
         parts.append(f'    <metadata key="weight" value="{weight}"/>')
+        if prediction is not None:
+            parts.append(f'    <metadata key="prediction" value="{prediction}"/>')
         for slot, (kind, color, grams, *profile) in enumerate(filaments, start=1):
             idx = f' tray_info_idx="{profile[0]}"' if profile else ""
             parts.append(

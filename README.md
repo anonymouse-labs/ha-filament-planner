@@ -121,7 +121,7 @@ General sensors:
 
 | Sensor | Meaning |
 | --- | --- |
-| Plates in queue | Number of sliced plates, with the files as attributes. |
+| Plates in queue | Number of sliced plates. Attributes list each file with its grams and estimated print time (`seconds`, `duration` as `H:MM`), plus `total_seconds` and `total_duration` for the whole queue. Files cached by an older version are read again once. |
 | Total needed | Grams needed for the whole queue. |
 | Total stock | Grams remaining over all spools. |
 | Not sliced | Files in the folder without sliced plates (diagnostic). |

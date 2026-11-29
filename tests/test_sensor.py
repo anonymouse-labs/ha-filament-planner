@@ -80,6 +80,25 @@ def plate(drive: FakeDrive) -> FakeDrive:
     return drive
 
 
+async def test_queue_print_time_attributes(
+    hass: HomeAssistant, entry: MockConfigEntry, bambu: FakeTransport, drive: FakeDrive
+) -> None:
+    drive.add(
+        "f1",
+        "plate.gcode.3mf",
+        build_3mf(slice_info([REFERENCE_PLATE] * 2, prediction=4500)),
+    )
+    _spools(bambu, BLACK, GREY)
+    await _setup(hass, entry)
+
+    attrs = hass.states.get(_entity(hass, entry, "queue_plates")).attributes
+    assert attrs["total_seconds"] == 9000
+    assert attrs["total_duration"] == "2:30"
+    assert attrs["files"][0]["seconds"] == 9000
+    assert attrs["files"][0]["duration"] == "2:30"
+    assert attrs["files"][0]["grams"] == pytest.approx(52.3)
+
+
 async def test_reference_plate_balance(
     hass: HomeAssistant, entry: MockConfigEntry, bambu: FakeTransport, plate: FakeDrive
 ) -> None:

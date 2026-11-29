@@ -24,7 +24,7 @@ MAX_SLICE_INFO_BYTES = 2 * 1024 * 1024
 MAX_PLATES = 200
 MAX_FILAMENTS_PER_PLATE = 64
 # Bump when parsing changes: cached files are then downloaded and parsed again.
-PARSE_VERSION = 2
+PARSE_VERSION = 3
 
 UsageKey = tuple[str, str, str]  # (material, '#RRGGBB', filament id or '')
 
@@ -56,6 +56,7 @@ class Plate:
     index: int
     filaments: list[FilamentUse] = field(default_factory=list)
     weight: float | None = None
+    seconds: int | None = None  # estimated print time from the slicer
 
 
 @dataclass(slots=True)
@@ -84,6 +85,10 @@ class ParsedFile:
                 totals[key] = totals.get(key, 0.0) + use.grams
         return totals
 
+    def seconds(self) -> int:
+        """Estimated print time over all plates."""
+        return sum(p.seconds or 0 for p in self.plates)
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "version": PARSE_VERSION,
@@ -92,6 +97,7 @@ class ParsedFile:
                 {
                     "index": p.index,
                     "weight": p.weight,
+                    "seconds": p.seconds,
                     "filaments": [
                         [f.slot, f.material, f.color, f.grams, f.filament_id]
                         for f in p.filaments
@@ -109,6 +115,7 @@ class ParsedFile:
                 Plate(
                     index=int(p["index"]),
                     weight=p.get("weight"),
+                    seconds=p.get("seconds"),
                     filaments=[
                         FilamentUse(int(f[0]), str(f[1]), str(f[2]), float(f[3]))
                         if len(f) == 4  # stored before PARSE_VERSION 2
@@ -193,6 +200,14 @@ def _plate_weight(node: ET.Element) -> float | None:
     return None
 
 
+def _plate_seconds(node: ET.Element) -> int | None:
+    for meta in node.findall("metadata"):
+        if meta.get("key") == "prediction":
+            value = _float(meta.get("value"))
+            return round(value) if value is not None and value > 0 else None
+    return None
+
+
 def parse_3mf(data: bytes) -> ParsedFile:
     """Parse a 3mf byte blob. Never raises on bad input."""
     raw = _read_slice_info(data)
@@ -212,7 +227,11 @@ def parse_3mf(data: bytes) -> ParsedFile:
     for ordinal, node in enumerate(root.iter("plate"), start=1):
         if ordinal > MAX_PLATES:
             break
-        plate = Plate(index=_plate_index(node, ordinal), weight=_plate_weight(node))
+        plate = Plate(
+            index=_plate_index(node, ordinal),
+            weight=_plate_weight(node),
+            seconds=_plate_seconds(node),
+        )
         for item in list(node.iter("filament"))[:MAX_FILAMENTS_PER_PLATE]:
             grams = _float(item.get("used_g"))
             color = normalize_hex(item.get("color"))

@@ -6,6 +6,7 @@ computed state per color group and listen for changes.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 import logging
@@ -283,16 +284,31 @@ class StockManager:
 
     def _file_colors(self, groups: dict[str, Any]) -> dict[str, FileColor]:
         files = self._files_by_usage()
+        # A profile only tells spool groups of one color apart. With at most one
+        # such group, every profile of the color is one entry, unless a profile
+        # has its own fixed choice.
+        same_color = Counter((g.material, g.color) for g in groups.values())
+        split = {
+            (material, color)
+            for material, color, filament_id in self.needs.matches
+            if same_color[(material, color)] > 1
+            or (filament_id and fixed_key(material, color, filament_id) in self.fixed)
+        }
         result: dict[str, FileColor] = {}
-        # One entry per color and filament profile: each can be its own spool.
         for usage_key, match in self.needs.matches.items():
             material, color, filament_id = usage_key
+            if (material, color) not in split:
+                filament_id = ""
             key = file_color_key(material, color, filament_id)
+            names = files.get(usage_key, set())
+            if key in result:
+                result[key].files = sorted({*result[key].files, *names})
+                continue
             result[key] = FileColor(
                 key=key,
                 match=match,
                 filament_id=filament_id,
-                files=sorted(files.get(usage_key, set())),
+                files=sorted(names),
                 suggestion=nearest_group(material, color, groups),
             )
         return result
@@ -311,7 +327,8 @@ class StockManager:
 
     @property
     def total_stock(self) -> float:
-        return sum(entry.remaining for entry in self.ledger.spools.values())
+        # Sum of the groups, so corrections and shortages count like in the list.
+        return sum(item.stock for item in self.state.values())
 
     @property
     def total_needed(self) -> float:

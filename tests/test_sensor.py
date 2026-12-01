@@ -429,6 +429,7 @@ async def test_stock_can_be_set(
     assert _value(hass, entry, "pla_000000_stock") == 1200
     assert _value(hass, entry, "pla_000000_balance") == 1200
     assert hass.states.get(stock).attributes["correction"] == 200
+    assert _value(hass, entry, "total_stock") == 1200
 
     # A print deducts from the corrected stock.
     manager = entry.runtime_data.manager
@@ -608,3 +609,41 @@ async def test_one_select_per_color_and_filament_profile(
     assert _value(hass, entry, f"{cotton}_needed") == pytest.approx(462)
     assert _value(hass, entry, f"{ivory}_needed") == 0
     assert hass.states.get(selects["gfl99"]).state == "auto"
+
+
+async def test_profiles_of_one_spool_color_share_one_select(
+    hass: HomeAssistant, entry: MockConfigEntry, bambu: FakeTransport, plate: FakeDrive
+) -> None:
+    """One black group: files with other profiles are one queue color."""
+    _spools(
+        bambu,
+        {
+            "id": 31,
+            "color": "#000000FF",
+            "filamentType": "PLA",
+            "note": "Zwart",
+            "netWeight": 1000,
+            "totalNetWeight": 1000,
+        },
+    )
+    plate.listing.clear()
+    for fid, name, profile in (
+        ("f1", "a.gcode.3mf", ""),
+        ("f2", "b.gcode.3mf", "GFL99"),
+    ):
+        plate.add(fid, name, build_3mf(slice_info([[("PLA", "#000000", 10, profile)]])))
+    await _setup(hass, entry)
+
+    registry = er.async_get(hass)
+    selects = [
+        e.unique_id
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if e.domain == "select"
+    ]
+    assert selects == [f"{entry.entry_id}_pla_000000_file_color"]
+    entity_id = registry.async_get_entity_id("select", DOMAIN, selects[0])
+    state = hass.states.get(entity_id)
+    assert state.attributes["files"] == ["a.gcode.3mf", "b.gcode.3mf"]
+    assert "filament_id" not in state.attributes
+    black = GroupKey.of("PLA", "#000000", "Zwart").id
+    assert _value(hass, entry, f"{black}_needed") == pytest.approx(20)

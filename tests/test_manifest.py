@@ -5,7 +5,7 @@ from pathlib import Path
 import tomllib
 
 ROOT = Path(__file__).parents[1]
-INTEGRATION = ROOT / "custom_components" / "filament_stock"
+INTEGRATION = ROOT / "custom_components" / "filament_planner"
 
 
 def _manifest() -> dict:
@@ -24,7 +24,7 @@ def test_manifest_has_required_keys() -> None:
         "iot_class",
     ):
         assert manifest.get(key), key
-    assert manifest["domain"] == "filament_stock"
+    assert manifest["domain"] == "filament_planner"
 
 
 def test_manifest_requirements_are_pinned() -> None:

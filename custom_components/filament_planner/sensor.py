@@ -17,8 +17,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import FilamentStockConfigEntry
-from .entity import FilamentStockEntity, GroupEntity, async_track_groups
+from . import FilamentPlannerConfigEntry
+from .entity import FilamentPlannerEntity, GroupEntity, async_track_groups
 from .stock import StockManager
 from .tracker import PrintTracker
 
@@ -30,7 +30,7 @@ SENSOR_KINDS = ("needed", "balance")
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: FilamentStockConfigEntry,
+    entry: FilamentPlannerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data.manager
@@ -110,7 +110,7 @@ class _Fixed:
     diagnostic: bool = False
 
 
-class _FixedSensor(FilamentStockEntity, SensorEntity):
+class _FixedSensor(FilamentPlannerEntity, SensorEntity):
     spec: _Fixed
 
     def __init__(self, manager: StockManager, entry: ConfigEntry) -> None:
@@ -217,7 +217,7 @@ LAST_RESULTS = [
 ]
 
 
-class LastDeductionSensor(FilamentStockEntity, SensorEntity):
+class LastDeductionSensor(FilamentPlannerEntity, SensorEntity):
     """Outcome of the last tracked print: what was booked, or why not."""
 
     _attr_translation_key = "last_deduction"

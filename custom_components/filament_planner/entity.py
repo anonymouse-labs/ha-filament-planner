@@ -16,7 +16,7 @@ from .const import DOMAIN, REPO_URL
 from .stock import GroupState, StockManager
 
 
-class FilamentStockEntity(Entity):
+class FilamentPlannerEntity(Entity):
     """Entity fed by the stock manager. Shows the last known numbers."""
 
     _attr_has_entity_name = True
@@ -27,7 +27,7 @@ class FilamentStockEntity(Entity):
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name="Filament Stock",
+            name="Filament Planner",
             entry_type=DeviceEntryType.SERVICE,
             configuration_url=REPO_URL,
         )
@@ -36,7 +36,7 @@ class FilamentStockEntity(Entity):
         self.async_on_remove(self.manager.add_listener(self.async_write_ha_state))
 
 
-class GroupEntity(FilamentStockEntity):
+class GroupEntity(FilamentPlannerEntity):
     """One value of one color group."""
 
     def __init__(

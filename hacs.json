@@ -1,6 +1,6 @@
 {
-  "name": "Filament Stock",
+  "name": "Filament Planner",
   "homeassistant": "2026.10.0",
   "zip_release": true,
-  "filename": "filament_stock.zip"
+  "filename": "filament_planner.zip"
 }

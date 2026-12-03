@@ -17,19 +17,19 @@ from pytest_homeassistant_custom_component.common import (
 )
 from threemf import REFERENCE_PLATE, build_3mf, slice_info
 
-from custom_components.filament_stock.const import (
+from custom_components.filament_planner.const import (
     CONF_FOLDER_ID,
     CONF_SERVICE_ACCOUNT,
     DOMAIN,
 )
-from custom_components.filament_stock.drive import (
+from custom_components.filament_planner.drive import (
     MAX_DOWNLOAD_BYTES,
     DriveError,
     DriveFile,
     DriveFileTooLarge,
     DriveNotFound,
 )
-from custom_components.filament_stock.parser import ParseStatus
+from custom_components.filament_planner.parser import ParseStatus
 
 SLICED = build_3mf(slice_info([REFERENCE_PLATE]))
 PROJECT = build_3mf(None)

@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 )
 from yarl import URL
 
-from custom_components.filament_stock.drive import (
+from custom_components.filament_planner.drive import (
     DRIVE_API,
     DriveApiDisabled,
     DriveClient,
@@ -30,6 +30,7 @@ from custom_components.filament_stock.drive import (
     DriveNotAFolder,
     DriveNotFound,
     DriveRateLimited,
+    DriveReadOnly,
     parse_folder_id,
     parse_service_account,
 )
@@ -137,6 +138,79 @@ async def test_get_folder_errors(
     aioclient_mock.get(FOLDER_URL, status=status, json=body)
     with pytest.raises(error):
         await client.get_folder(FOLDER_ID)
+
+
+@pytest.mark.parametrize(
+    ("caps", "kwargs", "ok"),
+    [
+        ({}, {}, True),
+        ({"canAddChildren": True}, {"add": True}, True),
+        ({"canAddChildren": False}, {"add": True}, False),
+        ({"canRemoveChildren": True}, {"remove": True}, True),
+        ({"canMoveChildrenWithinDrive": True}, {"remove": True}, True),
+        ({"canAddChildren": True}, {"remove": True}, True),
+        ({"canAddChildren": False}, {"remove": True}, False),
+    ],
+)
+async def test_get_folder_write_access(
+    client: DriveClient,
+    aioclient_mock: AiohttpClientMocker,
+    caps: dict,
+    kwargs: dict,
+    ok: bool,
+) -> None:
+    aioclient_mock.get(
+        FOLDER_URL,
+        json={
+            "name": "Done",
+            "mimeType": "application/vnd.google-apps.folder",
+            "capabilities": caps,
+        },
+    )
+    if ok:
+        assert await client.get_folder(FOLDER_ID, **kwargs) == "Done"
+    else:
+        with pytest.raises(DriveReadOnly):
+            await client.get_folder(FOLDER_ID, **kwargs)
+
+
+async def test_move(client: DriveClient, aioclient_mock: AiohttpClientMocker) -> None:
+    done = "doneFolder0123456789"
+    aioclient_mock.patch(
+        f"{DRIVE_API}/files/{FILE_ID}", json={"id": FILE_ID, "parents": [done]}
+    )
+    await client.move(FILE_ID, FOLDER_ID, done)
+    method, url, _, _ = aioclient_mock.mock_calls[0]
+    assert method == "PATCH"
+    assert url.query["addParents"] == done
+    assert url.query["removeParents"] == FOLDER_ID
+
+
+async def test_move_refused(
+    client: DriveClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.patch(
+        f"{DRIVE_API}/files/{FILE_ID}",
+        status=403,
+        json=_error("insufficientFilePermissions"),
+    )
+    with pytest.raises(DriveForbidden):
+        await client.move(FILE_ID, FOLDER_ID, "doneFolder0123456789")
+
+
+async def test_move_rejects_bad_id(client: DriveClient) -> None:
+    with pytest.raises(DriveInvalidFolderId):
+        await client.move(FILE_ID, FOLDER_ID, "x' or 'y")
+
+
+async def test_write_scope_only_with_done_folder(
+    hass: HomeAssistant, service_account_json: str
+) -> None:
+    session = async_get_clientsession(hass)
+    read = DriveClient(session, service_account_json)
+    write = DriveClient(session, service_account_json, write=True)
+    assert read._creds.scopes == ["https://www.googleapis.com/auth/drive.readonly"]
+    assert write._creds.scopes == ["https://www.googleapis.com/auth/drive"]
 
 
 async def test_get_folder_on_a_file(

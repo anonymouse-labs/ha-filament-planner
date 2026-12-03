@@ -3,7 +3,7 @@
     "step": {
       "account": {
         "title": "Bambu Lab account",
-        "description": "Filament Stock reads your spools from the Bambu Lab cloud: the filament list you manage in Bambu Studio or the Bambu Handy app. The cloud is required, the integration does not work without it.\n\nYour password is only used to get a sign-in token and is never stored. The token lasts about 90 days, Home Assistant asks you to sign in again before it expires.\n\nThe Bambu Lab cloud API is unofficial and may change without notice.",
+        "description": "Filament Planner reads your spools from the Bambu Lab cloud: the filament list you manage in Bambu Studio or the Bambu Handy app. The cloud is required, the integration does not work without it.\n\nYour password is only used to get a sign-in token and is never stored. The token lasts about 90 days, Home Assistant asks you to sign in again before it expires.\n\nThe Bambu Lab cloud API is unofficial and may change without notice.",
         "data": {
           "account": "Email",
           "password": "Password"
@@ -25,21 +25,23 @@
       },
       "drive": {
         "title": "Google Drive print queue",
-        "description": "Filament Stock reads your sliced plates (`*.gcode.3mf`) from a Google Drive folder, read-only. You need two things: a **JSON key** of a Google service account and the **folder ID**.\n\n**JSON key**\n1. [Create a Google Cloud project]({project_url}) (or pick an existing one).\n2. [Enable the Google Drive API]({api_url}) for that project.\n3. Open [Service accounts]({accounts_url}) and click **Create service account**. A name is enough, skip the roles.\n4. Open the new account, tab **Keys**, then **Add key > Create new key > JSON**. Your browser downloads a `.json` file.\n5. Open that file in a text editor (Notepad, TextEdit), select all and paste it below. Never paste it in a chat or issue.\n\n**Folder ID**\n6. Copy the service account email from the JSON file (`client_email`, ends with `iam.gserviceaccount.com`).\n7. In [Google Drive]({drive_url}) on the web, right-click the folder with your plates, choose **Share** and add that email as **Viewer**.\n8. Open the folder. The address bar shows `drive.google.com/drive/folders/FOLDER-ID`. Paste the whole address or only the ID below.\n\nFull guide and troubleshooting: {setup_url}",
+        "description": "Filament Planner reads your sliced plates (`*.gcode.3mf`) from a Google Drive folder. It only reads, unless you set a done folder. You need two things: a **JSON key** of a Google service account and the **folder ID**.\n\n**JSON key**\n1. [Create a Google Cloud project]({project_url}) (or pick an existing one).\n2. [Enable the Google Drive API]({api_url}) for that project.\n3. Open [Service accounts]({accounts_url}) and click **Create service account**. A name is enough, skip the roles.\n4. Open the new account, tab **Keys**, then **Add key > Create new key > JSON**. Your browser downloads a `.json` file.\n5. Open that file in a text editor (Notepad, TextEdit), select all and paste it below. Never paste it in a chat or issue.\n\n**Folder ID**\n6. Copy the service account email from the JSON file (`client_email`, ends with `iam.gserviceaccount.com`).\n7. In [Google Drive]({drive_url}) on the web, right-click the folder with your plates, choose **Share** and add that email as **Viewer**. Use **Editor** instead when you set a done folder (step 9).\n8. Open the folder. The address bar shows `drive.google.com/drive/folders/FOLDER-ID`. Paste the whole address or only the ID below.\n\n**Done folder (optional)**\n9. Make a subfolder, for example `done`, in the folder with your plates and paste its address below. A plate that printed in full is moved there once it is booked, so it no longer counts as needed. This needs **Editor** access, set in step 7.\n\nFull guide and troubleshooting: {setup_url}",
         "data": {
           "service_account": "Service account JSON key",
-          "folder_id": "Folder ID or folder URL"
+          "folder_id": "Folder ID or folder URL",
+          "done_folder_id": "Done folder (optional)"
         },
         "data_description": {
           "service_account": "The full contents of the downloaded `.json` key file, including the first and last curly bracket. When reconfiguring, leave empty to keep the stored key.",
-          "folder_id": "The address of the Drive folder from your browser, or only the part after `/folders/`."
+          "folder_id": "The address of the Drive folder from your browser, or only the part after `/folders/`.",
+          "done_folder_id": "A folder for printed plates, best a subfolder of the print queue folder. Leave empty to never move files."
         }
       },
       "reconfigure": {
-        "title": "Reconfigure Filament Stock",
+        "title": "Reconfigure Filament Planner",
         "menu_options": {
           "account": "Sign in to Bambu Lab again",
-          "drive": "Change the Google Drive folder or key"
+          "drive": "Change the Google Drive folders or key"
         }
       }
     },
@@ -57,7 +59,9 @@
       "drive_api_disabled": "The Google Drive API is not enabled for this Google Cloud project.",
       "rate_limited": "Too many requests. Try again in a few minutes.",
       "file_too_large": "A file is too large to read.",
-      "cannot_connect": "Cannot connect. Check the network connection of Home Assistant."
+      "cannot_connect": "Cannot connect. Check the network connection of Home Assistant.",
+      "read_only": "The service account cannot move files here. Share the print queue folder with {email} as Editor.",
+      "same_folder": "The done folder must be another folder than the print queue folder."
     },
     "abort": {
       "already_configured": "This Bambu Lab account is already set up.",
@@ -69,7 +73,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Filament Stock options",
+        "title": "Filament Planner options",
         "data": {
           "spool_interval": "Check the Bambu Lab cloud every",
           "queue_interval": "Check the Drive folder every",
@@ -83,7 +87,7 @@
       },
       "notify": {
         "title": "Notifications",
-        "description": "Choose how Filament Stock tells you about new spools, low or negative balances, unsliced files and an expiring Bambu Lab sign-in.\n\n**Recommended: WhatsApp Notifier** ({whatsapp_url}). Free, sends WhatsApp messages straight from Home Assistant, no external server or paid API. Be aware that it relies on an unofficial WhatsApp protocol. Install it first, then pick it here.\n\nAny other `notify` entity works too. If sending fails, a persistent notification in Home Assistant is used.",
+        "description": "Choose how Filament Planner tells you about new spools, low or negative balances, unsliced files and an expiring Bambu Lab sign-in.\n\n**Recommended: WhatsApp Notifier** ({whatsapp_url}). Free, sends WhatsApp messages straight from Home Assistant, no external server or paid API. Be aware that it relies on an unofficial WhatsApp protocol. Install it first, then pick it here.\n\nAny other `notify` entity works too. If sending fails, a persistent notification in Home Assistant is used.",
         "data": {
           "notify_method": "Send with",
           "notify_entity": "Notify entity",
@@ -112,7 +116,7 @@
   "issues": {
     "token_expiring": {
       "title": "Bambu Lab sign-in expires soon",
-      "description": "The Bambu Lab sign-in token expires in {days} days. Open Filament Stock, choose **Reconfigure** and then **Sign in to Bambu Lab again**."
+      "description": "The Bambu Lab sign-in token expires in {days} days. Open Filament Planner, choose **Reconfigure** and then **Sign in to Bambu Lab again**."
     },
     "not_sliced": {
       "title": "Unsliced files in the print queue",
@@ -120,7 +124,7 @@
     },
     "unmatched_colors": {
       "title": "File colors without a spool",
-      "description": "No spool matches these colors from the sliced files: {colors}. They count as negative stock. Add the spool in Bambu Studio, or map the color with the action `filament_stock.map_color`."
+      "description": "No spool matches these colors from the sliced files: {colors}. They count as negative stock. Add the spool in Bambu Studio, or map the color with the action `filament_planner.map_color`."
     }
   },
   "exceptions": {
@@ -131,10 +135,10 @@
       "message": "The Bambu Lab cloud rejected the sign-in token. Sign in again."
     },
     "not_a_group": {
-      "message": "{entity_id} is not a color group sensor of Filament Stock."
+      "message": "{entity_id} is not a color group sensor of Filament Planner."
     },
     "entry_not_loaded": {
-      "message": "This Filament Stock entry is not loaded."
+      "message": "This Filament Planner entry is not loaded."
     },
     "invalid_color": {
       "message": "The color must look like #RRGGBB."
@@ -146,7 +150,7 @@
       "message": "This spool is not part of the chosen color group."
     },
     "notify_title": {
-      "message": "Filament Stock"
+      "message": "Filament Planner"
     },
     "notify_new_spool": {
       "message": "New spool: {group} ({name}), {grams} g. Check the weight in Bambu Studio."
@@ -161,7 +165,7 @@
       "message": "Not sliced: {file}. Export it as a sliced plate file."
     },
     "notify_token": {
-      "message": "The Bambu Lab sign-in expires in {days} days. Open Filament Stock and choose Reconfigure > Sign in again."
+      "message": "The Bambu Lab sign-in expires in {days} days. Open Filament Planner and choose Reconfigure > Sign in again."
     },
     "notify_unmatched_nearest": {
       "message": "Unknown color {color} in {files}. Nearest in stock: {nearest} (distance {distance}). Choose the right spool in Home Assistant under '{color} in files', or add the spool in Bambu Studio > Filament Manager: material {material}, color {hex}."

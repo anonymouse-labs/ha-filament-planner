@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.filament_stock.colors import (
+from custom_components.filament_planner.colors import (
     ciede2000,
     color_distance,
     hex_to_lab,

@@ -11,13 +11,14 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from threemf import REFERENCE_PLATE, build_3mf, slice_info
 
-from custom_components.filament_stock.bambu_api import FILAMENT_PATH
-from custom_components.filament_stock.const import DOMAIN
-from custom_components.filament_stock.diagnostics import (
+from custom_components.filament_planner.bambu_api import FILAMENT_PATH
+from custom_components.filament_planner.const import CONF_DONE_FOLDER_ID, DOMAIN
+from custom_components.filament_planner.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.filament_stock.parser import parse_3mf
-from custom_components.filament_stock.tracker import Job, plate_from_gcode, snapshot
+from custom_components.filament_planner.drive import DriveForbidden
+from custom_components.filament_planner.parser import parse_3mf
+from custom_components.filament_planner.tracker import Job, plate_from_gcode, snapshot
 
 SERIAL = "TESTSERIAL0001"
 KEYS = ("print_status", "print_progress", "gcode_file", "subtask_name")
@@ -115,6 +116,96 @@ async def test_finish_books_reference_plate_once(
         )
     )
     assert state.state == "booked"
+
+
+DONE_FOLDER = "doneFolder0123456789"
+
+
+def _with_done_folder(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_DONE_FOLDER_ID: DONE_FOLDER}
+    )
+
+
+async def test_finish_moves_file_to_done_folder(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    _with_done_folder(hass, entry)
+    await _setup(hass, entry)
+    await _start(hass)
+    await _status(hass, "finish")
+    assert setup_data.moves == [("f1", entry.data["folder_id"], DONE_FOLDER)]
+    assert _last(entry)["result"] == "booked"
+    assert _last(entry)["moved"] == "moved"
+    assert entry.runtime_data.queue.data.sliced == []
+    # Booked once, also when the end is reported again.
+    await _status(hass, "unavailable")
+    await _status(hass, "finish")
+    assert len(setup_data.moves) == 1
+    assert _remaining(entry) == {1: 984.98, 2: 988.88}
+
+
+async def test_failed_print_stays_in_queue(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    _with_done_folder(hass, entry)
+    await _setup(hass, entry)
+    await _start(hass)
+    _set(hass, "print_progress", 40)
+    await hass.async_block_till_done()
+    await _status(hass, "failed")
+    assert setup_data.moves == []
+    assert "moved" not in _last(entry)
+
+
+async def test_multi_plate_file_is_not_moved(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    two = build_3mf(slice_info([REFERENCE_PLATE, [("PLA", "#898989", 5.0)]]))
+    setup_data.add("f2", "Two plates.gcode.3mf", two)
+    _with_done_folder(hass, entry)
+    await _setup(hass, entry)
+    await _start(hass, name="Two plates", plate=2)
+    await _status(hass, "finish")
+    assert setup_data.moves == []
+    assert _last(entry)["moved"] == "multi_plate"
+
+
+async def test_refused_move_still_books(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    setup_data.move_error = DriveForbidden()
+    _with_done_folder(hass, entry)
+    await _setup(hass, entry)
+    await _start(hass)
+    await _status(hass, "finish")
+    assert _remaining(entry) == {1: 984.98, 2: 988.88}
+    assert _last(entry)["result"] == "booked"
+    assert _last(entry)["moved"] == "forbidden"
+    assert len(entry.runtime_data.queue.data.sliced) == 1
+
+
+async def test_file_already_gone_is_not_moved(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    _with_done_folder(hass, entry)
+    await _setup(hass, entry)
+    await _start(hass)
+    setup_data.listing.clear()
+    await entry.runtime_data.queue.async_refresh()
+    await _status(hass, "finish")
+    assert _remaining(entry) == {1: 984.98, 2: 988.88}
+    assert _last(entry)["moved"] == "not_in_folder"
+
+
+async def test_without_done_folder_nothing_moves(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    await _setup(hass, entry)
+    await _start(hass)
+    await _status(hass, "finish")
+    assert setup_data.moves == []
+    assert "moved" not in _last(entry)
 
 
 async def test_failed_books_progress(

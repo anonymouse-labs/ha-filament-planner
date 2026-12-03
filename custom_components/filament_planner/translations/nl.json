@@ -3,7 +3,7 @@
     "step": {
       "account": {
         "title": "Bambu Lab-account",
-        "description": "Filament Stock leest je spoelen uit de Bambu Lab-cloud: de filamentlijst die je beheert in Bambu Studio of de Bambu Handy-app. De cloud is verplicht, zonder werkt de integratie niet.\n\nJe wachtwoord wordt alleen gebruikt om een inlogtoken op te halen en wordt nooit opgeslagen. Het token is ongeveer 90 dagen geldig, Home Assistant vraagt je opnieuw in te loggen voordat het verloopt.\n\nDe cloud-API van Bambu Lab is onofficieel en kan zonder aankondiging veranderen.",
+        "description": "Filament Planner leest je spoelen uit de Bambu Lab-cloud: de filamentlijst die je beheert in Bambu Studio of de Bambu Handy-app. De cloud is verplicht, zonder werkt de integratie niet.\n\nJe wachtwoord wordt alleen gebruikt om een inlogtoken op te halen en wordt nooit opgeslagen. Het token is ongeveer 90 dagen geldig, Home Assistant vraagt je opnieuw in te loggen voordat het verloopt.\n\nDe cloud-API van Bambu Lab is onofficieel en kan zonder aankondiging veranderen.",
         "data": {
           "account": "E-mailadres",
           "password": "Wachtwoord"
@@ -25,21 +25,23 @@
       },
       "drive": {
         "title": "Printwachtrij in Google Drive",
-        "description": "Filament Stock leest je gesliceerde platen (`*.gcode.3mf`) uit een Google Drive-map, alleen lezen. Je hebt twee dingen nodig: een **JSON-sleutel** van een Google-serviceaccount en de **map-ID**.\n\n**JSON-sleutel**\n1. [Maak een Google Cloud-project]({project_url}) (of kies een bestaand project).\n2. [Zet de Google Drive API aan]({api_url}) voor dat project.\n3. Open [Serviceaccounts]({accounts_url}) en klik op **Serviceaccount maken**. Een naam is genoeg, sla de rollen over.\n4. Open het nieuwe account, tabblad **Sleutels**, dan **Sleutel toevoegen > Nieuwe sleutel maken > JSON**. Je browser downloadt een `.json`-bestand.\n5. Open dat bestand in een teksteditor (Kladblok, TextEdit), selecteer alles en plak het hieronder. Plak het nooit in een chat of issue.\n\n**Map-ID**\n6. Kopieer het e-mailadres van het serviceaccount uit het JSON-bestand (`client_email`, eindigt op `iam.gserviceaccount.com`).\n7. Klik in [Google Drive]({drive_url}) (webversie) met rechts op de map met je platen, kies **Delen** en voeg dat adres toe als **Kijker**.\n8. Open de map. De adresbalk toont `drive.google.com/drive/folders/FOLDER-ID`. Plak hieronder het hele adres of alleen de ID.\n\nVolledige handleiding en problemen oplossen: {setup_url}",
+        "description": "Filament Planner leest je gesliceerde platen (`*.gcode.3mf`) uit een Google Drive-map. Het leest alleen, tenzij je een klaar-map instelt. Je hebt twee dingen nodig: een **JSON-sleutel** van een Google-serviceaccount en de **map-ID**.\n\n**JSON-sleutel**\n1. [Maak een Google Cloud-project]({project_url}) (of kies een bestaand project).\n2. [Zet de Google Drive API aan]({api_url}) voor dat project.\n3. Open [Serviceaccounts]({accounts_url}) en klik op **Serviceaccount maken**. Een naam is genoeg, sla de rollen over.\n4. Open het nieuwe account, tabblad **Sleutels**, dan **Sleutel toevoegen > Nieuwe sleutel maken > JSON**. Je browser downloadt een `.json`-bestand.\n5. Open dat bestand in een teksteditor (Kladblok, TextEdit), selecteer alles en plak het hieronder. Plak het nooit in een chat of issue.\n\n**Map-ID**\n6. Kopieer het e-mailadres van het serviceaccount uit het JSON-bestand (`client_email`, eindigt op `iam.gserviceaccount.com`).\n7. Klik in [Google Drive]({drive_url}) (webversie) met rechts op de map met je platen, kies **Delen** en voeg dat adres toe als **Kijker**. Kies **Bewerker** als je een klaar-map instelt (stap 9).\n8. Open de map. De adresbalk toont `drive.google.com/drive/folders/FOLDER-ID`. Plak hieronder het hele adres of alleen de ID.\n\n**Klaar-map (optioneel)**\n9. Maak in de map met je platen een submap, bijvoorbeeld `klaar`, en plak het adres daarvan hieronder. Een plaat die helemaal geprint is, gaat daarheen zodra hij is afgeboekt. Dan telt hij niet meer mee als nodig. Hiervoor is **Bewerker**-toegang nodig, zie stap 7.\n\nVolledige handleiding en problemen oplossen: {setup_url}",
         "data": {
           "service_account": "JSON-sleutel van het serviceaccount",
-          "folder_id": "Map-ID of map-URL"
+          "folder_id": "Map-ID of map-URL",
+          "done_folder_id": "Klaar-map (optioneel)"
         },
         "data_description": {
           "service_account": "De volledige inhoud van het gedownloade `.json`-sleutelbestand, inclusief de eerste en laatste accolade. Bij opnieuw configureren leeg laten om de opgeslagen sleutel te houden.",
-          "folder_id": "Het adres van de Drive-map uit je browser, of alleen het deel na `/folders/`."
+          "folder_id": "Het adres van de Drive-map uit je browser, of alleen het deel na `/folders/`.",
+          "done_folder_id": "Een map voor geprinte platen, bij voorkeur een submap van de printwachtrij-map. Laat leeg om nooit bestanden te verplaatsen."
         }
       },
       "reconfigure": {
-        "title": "Filament Stock opnieuw configureren",
+        "title": "Filament Planner opnieuw configureren",
         "menu_options": {
           "account": "Opnieuw inloggen bij Bambu Lab",
-          "drive": "Google Drive-map of -sleutel wijzigen"
+          "drive": "Google Drive-mappen of -sleutel wijzigen"
         }
       }
     },
@@ -57,7 +59,9 @@
       "drive_api_disabled": "De Google Drive API staat niet aan voor dit Google Cloud-project.",
       "rate_limited": "Te veel verzoeken. Probeer het over een paar minuten opnieuw.",
       "file_too_large": "Een bestand is te groot om te lezen.",
-      "cannot_connect": "Geen verbinding. Controleer de netwerkverbinding van Home Assistant."
+      "cannot_connect": "Geen verbinding. Controleer de netwerkverbinding van Home Assistant.",
+      "read_only": "Het serviceaccount kan hier geen bestanden verplaatsen. Deel de printwachtrij-map met {email} als Bewerker.",
+      "same_folder": "De klaar-map moet een andere map zijn dan de printwachtrij-map."
     },
     "abort": {
       "already_configured": "Dit Bambu Lab-account is al ingesteld.",
@@ -69,7 +73,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Opties Filament Stock",
+        "title": "Opties Filament Planner",
         "data": {
           "spool_interval": "Bambu Lab-cloud controleren elke",
           "queue_interval": "Drive-map controleren elke",
@@ -83,7 +87,7 @@
       },
       "notify": {
         "title": "Meldingen",
-        "description": "Kies hoe Filament Stock je meldt over nieuwe spoelen, een laag of negatief saldo, niet-gesliceerde bestanden en een verlopende Bambu Lab-inlog.\n\n**Aanbevolen: WhatsApp Notifier** ({whatsapp_url}). Gratis, stuurt WhatsApp-berichten rechtstreeks vanuit Home Assistant, zonder externe server of betaalde API. Let op: hij werkt via een onofficieel WhatsApp-protocol. Installeer hem eerst en kies hem daarna hier.\n\nElke andere `notify`-entiteit werkt ook. Lukt verzenden niet, dan komt er een melding in Home Assistant.",
+        "description": "Kies hoe Filament Planner je meldt over nieuwe spoelen, een laag of negatief saldo, niet-gesliceerde bestanden en een verlopende Bambu Lab-inlog.\n\n**Aanbevolen: WhatsApp Notifier** ({whatsapp_url}). Gratis, stuurt WhatsApp-berichten rechtstreeks vanuit Home Assistant, zonder externe server of betaalde API. Let op: hij werkt via een onofficieel WhatsApp-protocol. Installeer hem eerst en kies hem daarna hier.\n\nElke andere `notify`-entiteit werkt ook. Lukt verzenden niet, dan komt er een melding in Home Assistant.",
         "data": {
           "notify_method": "Versturen via",
           "notify_entity": "Notify-entiteit",
@@ -112,7 +116,7 @@
   "issues": {
     "token_expiring": {
       "title": "Inloggen bij Bambu Lab verloopt binnenkort",
-      "description": "Het inlogtoken van Bambu Lab verloopt over {days} dagen. Open Filament Stock, kies **Opnieuw configureren** en daarna **Opnieuw inloggen bij Bambu Lab**."
+      "description": "Het inlogtoken van Bambu Lab verloopt over {days} dagen. Open Filament Planner, kies **Opnieuw configureren** en daarna **Opnieuw inloggen bij Bambu Lab**."
     },
     "not_sliced": {
       "title": "Niet-gesliceerde bestanden in de printwachtrij",
@@ -120,7 +124,7 @@
     },
     "unmatched_colors": {
       "title": "Bestandskleuren zonder spoel",
-      "description": "Geen spoel past bij deze kleuren uit de gesliceerde bestanden: {colors}. Ze tellen als negatieve voorraad. Voeg de spoel toe in Bambu Studio, of koppel de kleur met de actie `filament_stock.map_color`."
+      "description": "Geen spoel past bij deze kleuren uit de gesliceerde bestanden: {colors}. Ze tellen als negatieve voorraad. Voeg de spoel toe in Bambu Studio, of koppel de kleur met de actie `filament_planner.map_color`."
     }
   },
   "exceptions": {
@@ -131,10 +135,10 @@
       "message": "De Bambu Lab-cloud heeft het inlogtoken geweigerd. Log opnieuw in."
     },
     "not_a_group": {
-      "message": "{entity_id} is geen kleurgroepsensor van Filament Stock."
+      "message": "{entity_id} is geen kleurgroepsensor van Filament Planner."
     },
     "entry_not_loaded": {
-      "message": "Dit Filament Stock-item is niet geladen."
+      "message": "Dit Filament Planner-item is niet geladen."
     },
     "invalid_color": {
       "message": "De kleur moet er uitzien als #RRGGBB."
@@ -146,7 +150,7 @@
       "message": "Deze spoel hoort niet bij de gekozen kleurgroep."
     },
     "notify_title": {
-      "message": "Filament Stock"
+      "message": "Filament Planner"
     },
     "notify_new_spool": {
       "message": "Nieuwe spoel: {group} ({name}), {grams} g. Controleer het gewicht in Bambu Studio."
@@ -161,7 +165,7 @@
       "message": "Niet gesliceerd: {file}. Exporteer het als gesliceerd plaatbestand."
     },
     "notify_token": {
-      "message": "De inlog bij Bambu Lab verloopt over {days} dagen. Open Filament Stock en kies Opnieuw configureren > Opnieuw inloggen."
+      "message": "De inlog bij Bambu Lab verloopt over {days} dagen. Open Filament Planner en kies Opnieuw configureren > Opnieuw inloggen."
     },
     "notify_unmatched_nearest": {
       "message": "Onbekende kleur {color} in {files}. Dichtstbijzijnde op voorraad: {nearest} (afstand {distance}). Kies de juiste spoel in Home Assistant bij '{color} in bestanden', of maak de spoel aan in Bambu Studio > Filamentbeheer: materiaal {material}, kleur {hex}."

@@ -9,8 +9,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import FilamentStockConfigEntry
-from .entity import FilamentStockEntity, async_track_groups
+from . import FilamentPlannerConfigEntry
+from .entity import FilamentPlannerEntity, async_track_groups
 from .matcher import fixed_key
 from .stock import FileColor, StockManager
 
@@ -22,7 +22,7 @@ KIND = "file_color"
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: FilamentStockConfigEntry,
+    entry: FilamentPlannerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data.manager
@@ -40,7 +40,7 @@ async def async_setup_entry(
     )
 
 
-class FileColorSelect(FilamentStockEntity, SelectEntity):
+class FileColorSelect(FilamentPlannerEntity, SelectEntity):
     """'Automatic', or a fixed color group, for one file color."""
 
     _attr_translation_key = KIND

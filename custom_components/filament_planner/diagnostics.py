@@ -8,14 +8,21 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
-from . import FilamentStockConfigEntry
-from .const import CONF_ACCOUNT, CONF_FOLDER_ID, CONF_SERVICE_ACCOUNT, CONF_TOKEN
+from . import FilamentPlannerConfigEntry
+from .const import (
+    CONF_ACCOUNT,
+    CONF_DONE_FOLDER_ID,
+    CONF_FOLDER_ID,
+    CONF_SERVICE_ACCOUNT,
+    CONF_TOKEN,
+)
 
 TO_REDACT = {
     CONF_ACCOUNT,
     CONF_TOKEN,
     CONF_SERVICE_ACCOUNT,
     CONF_FOLDER_ID,
+    CONF_DONE_FOLDER_ID,
     # Cloud spool record fields that identify a person or a device.
     "RFID",
     "rfid",
@@ -29,7 +36,7 @@ TO_REDACT = {
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: FilamentStockConfigEntry
+    hass: HomeAssistant, entry: FilamentPlannerConfigEntry
 ) -> dict[str, Any]:
     """Return redacted diagnostics for one entry."""
     data = entry.runtime_data

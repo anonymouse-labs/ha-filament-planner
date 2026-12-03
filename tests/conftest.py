@@ -17,8 +17,8 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.filament_stock.bambu_api import FILAMENT_PATH, Response
-from custom_components.filament_stock.const import (
+from custom_components.filament_planner.bambu_api import FILAMENT_PATH, Response
+from custom_components.filament_planner.const import (
     CONF_ACCOUNT,
     CONF_FOLDER_ID,
     CONF_SERVICE_ACCOUNT,
@@ -26,7 +26,7 @@ from custom_components.filament_stock.const import (
     CONF_TOKEN_EXPIRES,
     DOMAIN,
 )
-from custom_components.filament_stock.drive import DriveFile
+from custom_components.filament_planner.drive import DriveFile
 
 FOLDER_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"
 SA_EMAIL = "reader@example-project.iam.gserviceaccount.com"
@@ -104,7 +104,7 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 def no_real_bambu() -> Generator[None]:
     """curl_cffi bypasses pytest-socket: fail any test that would reach the cloud."""
     with patch(
-        "custom_components.filament_stock.bambu_api.AsyncSession",
+        "custom_components.filament_planner.bambu_api.AsyncSession",
         side_effect=AssertionError("real Bambu request in a test"),
     ):
         yield
@@ -115,9 +115,9 @@ def bambu() -> Generator[FakeTransport]:
     """Replace the curl transport everywhere. Empty spool list by default."""
     fake = FakeTransport()
     with (
-        patch("custom_components.filament_stock.CurlTransport", return_value=fake),
+        patch("custom_components.filament_planner.CurlTransport", return_value=fake),
         patch(
-            "custom_components.filament_stock.config_flow.CurlTransport",
+            "custom_components.filament_planner.config_flow.CurlTransport",
             return_value=fake,
         ),
     ):
@@ -167,7 +167,7 @@ def entry(hass: HomeAssistant, service_account_json: str) -> MockConfigEntry:
 def mock_token() -> Generator[None]:
     """Skip the real OAuth token exchange."""
     with patch(
-        "custom_components.filament_stock.drive.DriveClient._token",
+        "custom_components.filament_planner.drive.DriveClient._token",
         return_value="test-token",
     ):
         yield
@@ -176,7 +176,7 @@ def mock_token() -> Generator[None]:
 @pytest.fixture
 def no_backoff() -> Generator[None]:
     """Do not sleep between retries."""
-    with patch("custom_components.filament_stock.drive.asyncio.sleep"):
+    with patch("custom_components.filament_planner.drive.asyncio.sleep"):
         yield
 
 
@@ -189,8 +189,10 @@ class FakeDrive:
         self.folder_error: Exception | None = None
         self.downloads: list[str] = []
         self.gate: asyncio.Event | None = None
+        self.moves: list[tuple[str, str, str]] = []
+        self.move_error: Exception | None = None
 
-    async def get_folder(self, folder_id: str) -> str:
+    async def get_folder(self, folder_id: str, **kwargs: bool) -> str:
         if self.folder_error:
             raise self.folder_error
         return "Print queue"
@@ -207,6 +209,12 @@ class FakeDrive:
             raise value
         return value
 
+    async def move(self, file_id: str, from_id: str, to_id: str) -> None:
+        if self.move_error:
+            raise self.move_error
+        self.moves.append((file_id, from_id, to_id))
+        self.listing = [f for f in self.listing if f.id != file_id]
+
     def add(self, file_id: str, name: str, data: bytes | Exception, stamp: str = "1"):
         self.listing.append(DriveFile(file_id, name, stamp, None))
         self.content[file_id] = data
@@ -217,16 +225,20 @@ def drive(bambu: FakeTransport) -> Generator[FakeDrive]:
     fake = FakeDrive()
     with (
         patch(
-            "custom_components.filament_stock.drive.DriveClient.get_folder",
+            "custom_components.filament_planner.drive.DriveClient.get_folder",
             side_effect=fake.get_folder,
         ),
         patch(
-            "custom_components.filament_stock.drive.DriveClient.list_folder",
+            "custom_components.filament_planner.drive.DriveClient.list_folder",
             side_effect=fake.list_folder,
         ),
         patch(
-            "custom_components.filament_stock.drive.DriveClient.download",
+            "custom_components.filament_planner.drive.DriveClient.download",
             side_effect=fake.download,
+        ),
+        patch(
+            "custom_components.filament_planner.drive.DriveClient.move",
+            side_effect=fake.move,
         ),
     ):
         yield fake

@@ -6,6 +6,7 @@ Rules per printer (ha-bambulab `print_status`):
   the Drive folder does not lose the deduction.
 - finish: book 100 %.
 - failed: book the highest progress seen.
+- finish, with a done folder set: move the file there, out of the queue.
 - idle, init without finish or failed: drop the job, book nothing.
 - offline, unknown, unavailable: keep the job, the printer may just be gone.
 - any other value: keep the job and log it.
@@ -379,6 +380,15 @@ class PrintTracker:
                 shortage={k: round(v, 2) for k, v in result.shortage.items()},
             )
         await self.async_flush()
+        # Only after a full print that was booked now: a failed one is redone.
+        if (
+            status == "finish"
+            and self.last.get("result") == "booked"
+            and job.file
+            and (moved := await self._manager.queue.async_move_printed(job.file))
+        ):
+            self.last["moved"] = moved
+            await self.async_flush()
         self._task(self._manager.spools.async_request_refresh())
         self._manager.async_update()
 

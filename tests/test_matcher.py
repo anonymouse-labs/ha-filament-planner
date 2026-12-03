@@ -2,14 +2,14 @@
 
 import pytest
 
-from custom_components.filament_stock.matcher import (
+from custom_components.filament_planner.matcher import (
     MatchMethod,
     fixed_key,
     map_needs,
     match_color,
     unknown_group_id,
 )
-from custom_components.filament_stock.models import GroupKey, Spool, build_groups
+from custom_components.filament_planner.models import GroupKey, Spool, build_groups
 
 
 def spool(sid: int, color: str, note: str = "", material: str = "PLA", **kw) -> Spool:

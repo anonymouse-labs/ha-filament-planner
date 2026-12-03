@@ -1,14 +1,15 @@
-"""Constants for Filament Stock."""
+"""Constants for Filament Planner."""
 
 from typing import Final
 
-DOMAIN: Final = "filament_stock"
+DOMAIN: Final = "filament_planner"
 
 CONF_ACCOUNT: Final = "account"
 CONF_TOKEN: Final = "token"  # noqa: S105 - config key name
 CONF_TOKEN_EXPIRES: Final = "token_expires"  # noqa: S105 - config key name
 CONF_SERVICE_ACCOUNT: Final = "service_account"
 CONF_FOLDER_ID: Final = "folder_id"
+CONF_DONE_FOLDER_ID: Final = "done_folder_id"
 CONF_QUEUE_INTERVAL: Final = "queue_interval"
 CONF_SPOOL_INTERVAL: Final = "spool_interval"
 CONF_MATCH_NEAREST: Final = "match_nearest"
@@ -38,5 +39,5 @@ STORAGE_VERSION: Final = 1
 
 GROUP_KINDS: Final = ("stock", "needed", "balance")
 
-REPO_URL: Final = "https://github.com/anonymouse-labs/ha-filament-stock"
+REPO_URL: Final = "https://github.com/anonymouse-labs/ha-filament-planner"
 DRIVE_SETUP_URL: Final = f"{REPO_URL}#google-drive-setup"

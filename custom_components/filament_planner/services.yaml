@@ -3,7 +3,7 @@ refresh:
     config_entry_id:
       selector:
         config_entry:
-          integration: filament_stock
+          integration: filament_planner
 
 map_color:
   fields:
@@ -20,7 +20,7 @@ map_color:
     group:
       selector:
         entity:
-          integration: filament_stock
+          integration: filament_planner
           domain: [number, sensor]
 
 reset_ledger:
@@ -29,7 +29,7 @@ reset_ledger:
       required: true
       selector:
         entity:
-          integration: filament_stock
+          integration: filament_planner
           domain: [number, sensor]
     spool_id:
       selector:

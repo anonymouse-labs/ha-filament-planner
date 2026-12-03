@@ -17,13 +17,13 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.filament_stock.bambu_api import FILAMENT_PATH, Response
-from custom_components.filament_stock.const import CONF_TOKEN_EXPIRES, DOMAIN
-from custom_components.filament_stock.diagnostics import (
+from custom_components.filament_planner.bambu_api import FILAMENT_PATH, Response
+from custom_components.filament_planner.const import CONF_TOKEN_EXPIRES, DOMAIN
+from custom_components.filament_planner.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.filament_stock.models import GroupKey
-from custom_components.filament_stock.spools import token_issue_id
+from custom_components.filament_planner.models import GroupKey
+from custom_components.filament_planner.spools import token_issue_id
 
 HITS = [
     {"id": 1, "color": "#006633FF", "filamentType": "PLA", "note": "mat",
@@ -40,11 +40,11 @@ def quiet_drive():
     """Drive is not under test here."""
     with (
         patch(
-            "custom_components.filament_stock.drive.DriveClient.get_folder",
+            "custom_components.filament_planner.drive.DriveClient.get_folder",
             return_value="Queue",
         ),
         patch(
-            "custom_components.filament_stock.drive.DriveClient.list_folder",
+            "custom_components.filament_planner.drive.DriveClient.list_folder",
             return_value=[],
         ),
     ):

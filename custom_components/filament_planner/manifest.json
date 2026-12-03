@@ -1,13 +1,13 @@
 {
-  "domain": "filament_stock",
-  "name": "Filament Stock",
+  "domain": "filament_planner",
+  "name": "Filament Planner",
   "after_dependencies": ["bambu_lab", "whatsapp_notifier"],
   "codeowners": ["@anonymouse-labs"],
   "config_flow": true,
-  "documentation": "https://github.com/anonymouse-labs/ha-filament-stock",
+  "documentation": "https://github.com/anonymouse-labs/ha-filament-planner",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/anonymouse-labs/ha-filament-stock/issues",
+  "issue_tracker": "https://github.com/anonymouse-labs/ha-filament-planner/issues",
   "requirements": ["curl_cffi==0.16.3", "google-auth==2.63.1"],
   "version": "0.1.0"
 }

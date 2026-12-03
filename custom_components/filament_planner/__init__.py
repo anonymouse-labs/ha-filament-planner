@@ -1,4 +1,4 @@
-"""Filament Stock: filament stock, print queue needs and automatic deduction."""
+"""Filament Planner: filament stock, print queue needs and automatic deduction."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .bambu_api import BambuCloudClient, CurlTransport
-from .const import CONF_SERVICE_ACCOUNT, CONF_TOKEN, DOMAIN
+from .const import CONF_DONE_FOLDER_ID, CONF_SERVICE_ACCOUNT, CONF_TOKEN, DOMAIN
 from .drive import DriveClient, DriveError
 from .issues import async_track_issues
 from .notifier import Notifier
@@ -29,7 +29,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 @dataclass(slots=True)
-class FilamentStockData:
+class FilamentPlannerData:
     """Runtime objects for one config entry."""
 
     spools: SpoolCoordinator
@@ -39,7 +39,7 @@ class FilamentStockData:
     notifier: Notifier
 
 
-type FilamentStockConfigEntry = ConfigEntry[FilamentStockData]
+type FilamentPlannerConfigEntry = ConfigEntry[FilamentPlannerData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -49,12 +49,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: FilamentStockConfigEntry
+    hass: HomeAssistant, entry: FilamentPlannerConfigEntry
 ) -> bool:
     """Set up from a config entry. Never waits on the network."""
     try:
         drive = DriveClient(
-            async_get_clientsession(hass), entry.data[CONF_SERVICE_ACCOUNT]
+            async_get_clientsession(hass),
+            entry.data[CONF_SERVICE_ACCOUNT],
+            write=bool(entry.data.get(CONF_DONE_FOLDER_ID)),
         )
     except DriveError as err:
         raise ConfigEntryError(
@@ -76,7 +78,7 @@ async def async_setup_entry(
     await tracker.async_load()
     notifier = Notifier(hass, entry, manager)
     await notifier.async_load()
-    entry.runtime_data = FilamentStockData(
+    entry.runtime_data = FilamentPlannerData(
         spools=spools,
         queue=queue,
         manager=manager,
@@ -103,7 +105,7 @@ async def async_setup_entry(
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, entry: FilamentStockConfigEntry
+    hass: HomeAssistant, entry: FilamentPlannerConfigEntry
 ) -> bool:
     """Unload a config entry."""
     data = entry.runtime_data

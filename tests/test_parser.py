@@ -6,8 +6,8 @@ import zipfile
 import pytest
 from threemf import REFERENCE_PLATE, SLICE_INFO, build_3mf, slice_info
 
-from custom_components.filament_stock import parser
-from custom_components.filament_stock.parser import ParsedFile, ParseStatus, parse_3mf
+from custom_components.filament_planner import parser
+from custom_components.filament_planner.parser import ParsedFile, ParseStatus, parse_3mf
 
 
 def test_reference_plate() -> None:

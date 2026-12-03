@@ -1,5 +1,7 @@
-"""Read-only Google Drive client using a service account.
+"""Google Drive client using a service account.
 
+Read-only, unless a done folder is set: then printed files are moved there,
+which needs the full Drive scope. Sharing still limits what the account sees.
 No Home Assistant imports. Only Google hosts are contacted.
 """
 
@@ -21,6 +23,8 @@ from google.oauth2.service_account import Credentials
 _LOGGER = logging.getLogger(__name__)
 
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly"
+# drive.file does not cover files the account did not create: moving needs drive.
+DRIVE_WRITE_SCOPE = "https://www.googleapis.com/auth/drive"
 DRIVE_API = "https://www.googleapis.com/drive/v3"
 TOKEN_URI = "https://oauth2.googleapis.com/token"  # noqa: S105 - URL, not a secret
 FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -70,6 +74,10 @@ class DriveForbidden(DriveError):
 
 class DriveNotAFolder(DriveError):
     key = "not_a_folder"
+
+
+class DriveReadOnly(DriveError):
+    key = "read_only"
 
 
 class DriveRateLimited(DriveError):
@@ -141,13 +149,15 @@ def _error_reason(body: Any) -> str:
 class DriveClient:
     """List and download files from a folder shared with a service account."""
 
-    def __init__(self, session: ClientSession, service_account: str) -> None:
+    def __init__(
+        self, session: ClientSession, service_account: str, write: bool = False
+    ) -> None:
         self._session = session
         info = parse_service_account(service_account)
         self.email: str = info["client_email"]
         try:
             self._creds = Credentials.from_service_account_info(
-                info, scopes=[DRIVE_SCOPE]
+                info, scopes=[DRIVE_WRITE_SCOPE if write else DRIVE_SCOPE]
             )
         except (ValueError, KeyError) as err:
             raise DriveInvalidServiceAccount from err
@@ -172,14 +182,24 @@ class DriveClient:
         return str(self._creds.token)
 
     async def _request(
-        self, url: str, params: dict[str, str], client_timeout: ClientTimeout
+        self,
+        url: str,
+        params: dict[str, str],
+        client_timeout: ClientTimeout,
+        method: str = "GET",
     ) -> ClientResponse:
-        """GET with retry on rate limits and server errors."""
+        """Request with retry on rate limits and server errors."""
         for attempt in range(RETRIES):
             headers = {"Authorization": f"Bearer {await self._token()}"}
             try:
-                resp = await self._session.get(
-                    url, params=params, headers=headers, timeout=client_timeout
+                resp = await self._session.request(
+                    method,
+                    url,
+                    params=params,
+                    headers=headers,
+                    timeout=client_timeout,
+                    # PATCH needs a body; Drive takes the new parents as params.
+                    json={} if method == "PATCH" else None,
                 )
             except (TimeoutError, ClientError) as err:
                 if attempt == RETRIES - 1:
@@ -222,8 +242,10 @@ class DriveClient:
             return DriveForbidden()
         return DriveError(f"drive status {status}")
 
-    async def _json(self, url: str, params: dict[str, str]) -> dict[str, Any]:
-        resp = await self._request(url, params, REQUEST_TIMEOUT)
+    async def _json(
+        self, url: str, params: dict[str, str], method: str = "GET"
+    ) -> dict[str, Any]:
+        resp = await self._request(url, params, REQUEST_TIMEOUT, method)
         try:
             body = await resp.json(content_type=None)
         except (ValueError, ClientError) as err:
@@ -234,19 +256,51 @@ class DriveClient:
             raise DriveError("unexpected response")
         return body
 
-    async def get_folder(self, folder_id: str) -> str:
+    async def get_folder(
+        self, folder_id: str, *, add: bool = False, remove: bool = False
+    ) -> str:
         """Return the folder name. Raises when there is no access.
 
         files.list on an unshared folder returns an empty list, not an error,
-        so the folder itself is checked first.
+        so the folder itself is checked first. `add` and `remove` also require
+        the right to add files to, or take files out of, the folder (Editor).
         """
         body = await self._json(
             f"{DRIVE_API}/files/{_check_id(folder_id)}",
-            {"fields": "id,name,mimeType", "supportsAllDrives": "true"},
+            {
+                "fields": "id,name,mimeType,capabilities(canAddChildren,"
+                "canRemoveChildren,canMoveChildrenWithinDrive)",
+                "supportsAllDrives": "true",
+            },
         )
         if body.get("mimeType") != FOLDER_MIME:
             raise DriveNotAFolder
+        caps = body.get("capabilities") or {}
+        # Any of these means Editor. Google still decides per file at move time.
+        can_remove = any(
+            caps.get(k)
+            for k in (
+                "canRemoveChildren",
+                "canMoveChildrenWithinDrive",
+                "canAddChildren",
+            )
+        )
+        if (add and not caps.get("canAddChildren")) or (remove and not can_remove):
+            raise DriveReadOnly
         return str(body.get("name", ""))
+
+    async def move(self, file_id: str, from_id: str, to_id: str) -> None:
+        """Move one file from one folder to another."""
+        await self._json(
+            f"{DRIVE_API}/files/{_check_id(file_id)}",
+            {
+                "addParents": _check_id(to_id),
+                "removeParents": _check_id(from_id),
+                "fields": "id,parents",
+                "supportsAllDrives": "true",
+            },
+            "PATCH",
+        )
 
     async def list_folder(self, folder_id: str) -> list[DriveFile]:
         """Files (not folders) directly in the folder."""

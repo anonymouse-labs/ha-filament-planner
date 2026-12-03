@@ -20,9 +20,9 @@ from pytest_homeassistant_custom_component.common import (
 )
 from threemf import build_3mf, slice_info
 
-from custom_components.filament_stock.bambu_api import FILAMENT_PATH
-from custom_components.filament_stock.const import CONF_TOKEN_EXPIRES, DOMAIN
-from custom_components.filament_stock.notifier import RATE_LIMIT
+from custom_components.filament_planner.bambu_api import FILAMENT_PATH
+from custom_components.filament_planner.const import CONF_TOKEN_EXPIRES, DOMAIN
+from custom_components.filament_planner.notifier import RATE_LIMIT
 
 BLACK = {
     "id": 1,
@@ -39,7 +39,7 @@ GREY = {"id": 2, "color": "#898989FF", "filamentType": "PLA", "netWeight": 1000,
 @pytest.fixture
 def sent() -> Generator[MagicMock]:
     with patch(
-        "custom_components.filament_stock.notifier.persistent_notification.async_create"
+        "custom_components.filament_planner.notifier.persistent_notification.async_create"
     ) as create:
         yield create
 
@@ -94,7 +94,7 @@ async def test_negative_balance_once_then_rearm(
     message = _messages(sent)[0]
     assert "PLA #000000" in message
     assert "-50" in message
-    assert sent.call_args.kwargs["title"] == "Filament Stock"
+    assert sent.call_args.kwargs["title"] == "Filament Planner"
 
     # Still negative: nothing new.
     await _refresh(hass, entry)
@@ -208,7 +208,7 @@ async def test_notify_entity(
     await _wait(hass)
     assert len(calls) == 1
     assert calls[0].data["entity_id"] == "notify.phone"
-    assert calls[0].data["title"] == "Filament Stock"
+    assert calls[0].data["title"] == "Filament Planner"
     sent.assert_not_called()
 
 
@@ -229,7 +229,7 @@ async def test_whatsapp_notifier(
     await _wait(hass)
     assert len(calls) == 1
     assert calls[0].data["chat_id"] == "group-1"
-    assert calls[0].data["message"].startswith("*Filament Stock*\n")
+    assert calls[0].data["message"].startswith("*Filament Planner*\n")
 
 
 async def test_failed_send_falls_back(

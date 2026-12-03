@@ -2,8 +2,8 @@
 
 import pytest
 
-from custom_components.filament_stock.ledger import MAX_APPLIED_JOBS, Ledger
-from custom_components.filament_stock.models import Spool, build_groups
+from custom_components.filament_planner.ledger import MAX_APPLIED_JOBS, Ledger
+from custom_components.filament_planner.models import Spool, build_groups
 
 
 def spool(sid: int, color: str, net: float, note: str = "", **kw) -> Spool:

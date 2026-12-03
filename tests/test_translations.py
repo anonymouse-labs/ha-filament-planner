@@ -7,10 +7,10 @@ import re
 
 import pytest
 
-from custom_components.filament_stock.config_flow import DRIVE_LINKS
+from custom_components.filament_planner.config_flow import DRIVE_LINKS
 
 TRANSLATIONS = (
-    Path(__file__).parents[1] / "custom_components/filament_stock/translations"
+    Path(__file__).parents[1] / "custom_components/filament_planner/translations"
 )
 
 

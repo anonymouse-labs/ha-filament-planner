@@ -12,9 +12,9 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from threemf import REFERENCE_PLATE, build_3mf, slice_info
 
-from custom_components.filament_stock.bambu_api import FILAMENT_PATH, Response
-from custom_components.filament_stock.const import DOMAIN
-from custom_components.filament_stock.models import GroupKey
+from custom_components.filament_planner.bambu_api import FILAMENT_PATH, Response
+from custom_components.filament_planner.const import DOMAIN
+from custom_components.filament_planner.models import GroupKey
 
 BLACK = {
     "id": 1,
@@ -134,7 +134,7 @@ async def test_reference_plate_balance(
     assert state.attributes["file_colors"][0]["files"] == ["plate.gcode.3mf"]
     assert state.attributes["files"] == ["plate.gcode.3mf"]
     assert state.attributes["unit_of_measurement"] == "g"
-    assert state.name == "Filament Stock PLA #000000 balance"
+    assert state.name == "Filament Planner PLA #000000 balance"
 
 
 async def test_notes_make_separate_groups(
@@ -148,7 +148,7 @@ async def test_notes_make_separate_groups(
     assert _value(hass, entry, f"{gloss}_balance") == 300
     state = hass.states.get(_entity(hass, entry, f"{mat}_balance"))
     assert state.attributes["note"] == "mat"
-    assert state.name == "Filament Stock PLA #006633 mat balance"
+    assert state.name == "Filament Planner PLA #006633 mat balance"
 
 
 async def test_unknown_color_goes_negative(
@@ -478,7 +478,7 @@ async def test_file_color_select(
     assert state.attributes["counted_as"] == "PLA #000000"
     assert state.attributes["method"] == "nearest"
     assert state.attributes["files"] == ["plate.gcode.3mf"]
-    assert state.name == "Filament Stock PLA #101410 in files"
+    assert state.name == "Filament Planner PLA #101410 in files"
 
     await hass.services.async_call(
         "select",
@@ -596,7 +596,7 @@ async def test_one_select_per_color_and_filament_profile(
     assert ivory_select.attributes["filament_id"] == "GFA01"
     assert ivory_select.attributes["counted_as"] == "PLA #FFFFFF Ivory"
     assert ivory_select.attributes["files"] == ["022.gcode.3mf"]
-    assert ivory_select.name == "Filament Stock PLA #FFFFFF GFA01 in files"
+    assert ivory_select.name == "Filament Planner PLA #FFFFFF GFA01 in files"
     assert hass.states.get(selects["gfl99"]).attributes["files"] == ["03.gcode.3mf"]
 
     # A fixed choice for one profile leaves the other profile alone.

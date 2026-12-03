@@ -10,7 +10,7 @@ from conftest import ACCOUNT, FakeTransport, make_jwt
 from curl_cffi.requests import RequestsError
 import pytest
 
-from custom_components.filament_stock.bambu_api import (
+from custom_components.filament_planner.bambu_api import (
     CSRF_PATH,
     FILAMENT_PATH,
     LOGIN_PATH,
@@ -261,7 +261,8 @@ async def test_curl_transport() -> None:
     session = AsyncMock()
     session.request.return_value = _FakeCurlResponse()
     with patch(
-        "custom_components.filament_stock.bambu_api.AsyncSession", return_value=session
+        "custom_components.filament_planner.bambu_api.AsyncSession",
+        return_value=session,
     ) as factory:
         transport = CurlTransport()
         resp = await transport.request(
@@ -281,7 +282,7 @@ async def test_curl_transport_network_error() -> None:
     session.request.side_effect = RequestsError("boom")
     with (
         patch(
-            "custom_components.filament_stock.bambu_api.AsyncSession",
+            "custom_components.filament_planner.bambu_api.AsyncSession",
             return_value=session,
         ),
         pytest.raises(BambuError),

@@ -14,7 +14,7 @@ from homeassistant.const import UnitOfMass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import FilamentStockConfigEntry
+from . import FilamentPlannerConfigEntry
 from .entity import GroupEntity, async_track_groups
 from .stock import StockManager
 
@@ -23,7 +23,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: FilamentStockConfigEntry,
+    entry: FilamentPlannerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     manager = entry.runtime_data.manager

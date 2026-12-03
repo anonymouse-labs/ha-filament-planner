@@ -1,4 +1,4 @@
-"""Config flow for Filament Stock.
+"""Config flow for Filament Planner.
 
 Order: Bambu Lab account (with email code or 2FA), then the Google Drive
 folder. The password is only used to get a token and is never stored.
@@ -47,6 +47,7 @@ from .bambu_api import (
 )
 from .const import (
     CONF_ACCOUNT,
+    CONF_DONE_FOLDER_ID,
     CONF_FOLDER_ID,
     CONF_MATCH_DISTANCE,
     CONF_MATCH_NEAREST,
@@ -91,6 +92,11 @@ _DRIVE_FIELD_ERRORS = {
     "not_a_folder": CONF_FOLDER_ID,
 }
 
+
+class SameFolder(DriveError):
+    key = "same_folder"
+
+
 # Links shown in the Drive step. Kept out of the translations on purpose.
 DRIVE_LINKS = {
     "setup_url": DRIVE_SETUP_URL,
@@ -111,12 +117,13 @@ def _drive_schema(service_account_required: bool) -> probatio.Schema:
                 TextSelectorConfig(multiline=True)
             ),
             probatio.Required(CONF_FOLDER_ID): TextSelector(),
+            probatio.Optional(CONF_DONE_FOLDER_ID): TextSelector(),
         }
     )
 
 
-class FilamentStockConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Set up Filament Stock."""
+class FilamentPlannerConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Set up Filament Planner."""
 
     VERSION = 1
 
@@ -260,36 +267,55 @@ class FilamentStockConfigFlow(ConfigFlow, domain=DOMAIN):
                 service_account = self._get_reconfigure_entry().data[
                     CONF_SERVICE_ACCOUNT
                 ]
+            done_raw = (user_input.get(CONF_DONE_FOLDER_ID) or "").strip()
+            done_id = ""
+            field = CONF_FOLDER_ID
             try:
                 client = DriveClient(
-                    async_get_clientsession(self.hass), service_account
+                    async_get_clientsession(self.hass),
+                    service_account,
+                    write=bool(done_raw),
                 )
                 placeholders["email"] = client.email
                 folder_id = parse_folder_id(user_input[CONF_FOLDER_ID])
-                await client.get_folder(folder_id)
+                await client.get_folder(folder_id, remove=bool(done_raw))
+                if done_raw:
+                    field = CONF_DONE_FOLDER_ID
+                    done_id = parse_folder_id(done_raw)
+                    if done_id == folder_id:
+                        raise SameFolder
+                    await client.get_folder(done_id, add=True)
             except (DriveInvalidJson, DriveInvalidServiceAccount) as err:
                 errors[CONF_SERVICE_ACCOUNT] = err.key
             except DriveError as err:
-                errors[_DRIVE_FIELD_ERRORS.get(err.key, "base")] = err.key
+                if err.key == "read_only" or err.key in _DRIVE_FIELD_ERRORS:
+                    errors[field] = err.key
+                elif err.key == "same_folder":
+                    errors[CONF_DONE_FOLDER_ID] = err.key
+                else:
+                    errors["base"] = err.key
             else:
                 drive_data = {
                     CONF_SERVICE_ACCOUNT: service_account,
                     CONF_FOLDER_ID: folder_id,
+                    CONF_DONE_FOLDER_ID: done_id,
                 }
                 if reconfigure:
                     return self.async_update_reload_and_abort(
                         self._get_reconfigure_entry(), data_updates=drive_data
                     )
                 return self.async_create_entry(
-                    title="Filament Stock", data={**self._token_data(), **drive_data}
+                    title="Filament Planner", data={**self._token_data(), **drive_data}
                 )
 
         suggested = dict(user_input or {})
         if reconfigure:
             # Never send the stored private key back to the browser.
             suggested.pop(CONF_SERVICE_ACCOUNT, None)
+            entry_data = self._get_reconfigure_entry().data
+            suggested.setdefault(CONF_FOLDER_ID, entry_data.get(CONF_FOLDER_ID))
             suggested.setdefault(
-                CONF_FOLDER_ID, self._get_reconfigure_entry().data.get(CONF_FOLDER_ID)
+                CONF_DONE_FOLDER_ID, entry_data.get(CONF_DONE_FOLDER_ID) or None
             )
         return self.async_show_form(
             step_id="drive",
@@ -313,7 +339,7 @@ class FilamentStockConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return FilamentStockOptionsFlow()
+        return FilamentPlannerOptionsFlow()
 
 
 def _minutes(maximum: int) -> NumberSelector:
@@ -328,7 +354,7 @@ def _minutes(maximum: int) -> NumberSelector:
     )
 
 
-class FilamentStockOptionsFlow(OptionsFlowWithReload):
+class FilamentPlannerOptionsFlow(OptionsFlowWithReload):
     """Polling, matching, then notifications."""
 
     def __init__(self) -> None:

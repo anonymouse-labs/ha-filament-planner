@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
+    CONF_DONE_FOLDER_ID,
     CONF_FOLDER_ID,
     CONF_QUEUE_INTERVAL,
     DEFAULT_QUEUE_INTERVAL,
@@ -257,6 +258,32 @@ class QueueCoordinator(DataUpdateCoordinator[QueueData]):
         # Runs after the coordinator stored `data` as self.data.
         self._store.async_delay_save(self._to_store, SAVE_DELAY)
         return data
+
+    async def async_move_printed(self, name: str) -> str | None:
+        """Move a printed file to the done folder. Never raises.
+
+        None without a done folder, else the outcome for Last deduction:
+        moved, not_in_folder, multi_plate or the Drive error key.
+        """
+        done_id = self.config_entry.data.get(CONF_DONE_FOLDER_ID)
+        if not done_id:
+            return None
+        files = self.data.files.values() if self.data else []
+        item = next((f for f in files if f.name == name), None)
+        if item is None:
+            return "not_in_folder"
+        if item.parsed is not None and len(item.parsed.plates) > 1:
+            # Moving would drop the plates that are not printed yet.
+            return "multi_plate"
+        try:
+            await self._client.move(item.id, self._folder_id, done_id)
+        except DriveError as err:
+            _LOGGER.warning("Could not move %s to the done folder: %s", name, err.key)
+            return err.key
+        self.data.files.pop(item.id, None)
+        self.async_update_listeners()
+        self._store.async_delay_save(self._to_store, SAVE_DELAY)
+        return "moved"
 
     def find(self, names: list[str]) -> tuple[str, ParsedFile] | None:
         """Match printer-side names to a sliced file: folder first, then memory."""

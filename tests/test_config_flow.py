@@ -13,14 +13,15 @@ from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.filament_stock.bambu_api import (
+from custom_components.filament_planner.bambu_api import (
     CSRF_PATH,
     LOGIN_PATH,
     TFA_PATH,
     Response,
 )
-from custom_components.filament_stock.const import (
+from custom_components.filament_planner.const import (
     CONF_ACCOUNT,
+    CONF_DONE_FOLDER_ID,
     CONF_FOLDER_ID,
     CONF_QUEUE_INTERVAL,
     CONF_SERVICE_ACCOUNT,
@@ -29,15 +30,16 @@ from custom_components.filament_stock.const import (
     CONF_TOKEN_EXPIRES,
     DOMAIN,
 )
-from custom_components.filament_stock.drive import (
+from custom_components.filament_planner.drive import (
     DriveApiDisabled,
     DriveError,
     DriveForbidden,
     DriveNotAFolder,
     DriveNotFound,
+    DriveReadOnly,
 )
 
-GET_FOLDER = "custom_components.filament_stock.config_flow.DriveClient.get_folder"
+GET_FOLDER = "custom_components.filament_planner.config_flow.DriveClient.get_folder"
 NEW_TOKEN = make_jwt(1900000000)
 USER_TOKEN = make_jwt(1900000000, username="u_42")
 OTHER_FOLDER = "9ZyXwVuTsRqPoNmLkJiHgFeDcBa98765"
@@ -47,9 +49,11 @@ OTHER_FOLDER = "9ZyXwVuTsRqPoNmLkJiHgFeDcBa98765"
 def no_setup():
     with (
         patch(
-            "custom_components.filament_stock.async_setup_entry", return_value=True
+            "custom_components.filament_planner.async_setup_entry", return_value=True
         ) as setup,
-        patch("custom_components.filament_stock.async_unload_entry", return_value=True),
+        patch(
+            "custom_components.filament_planner.async_unload_entry", return_value=True
+        ),
     ):
         yield setup
 
@@ -95,6 +99,7 @@ async def test_full_flow(
         CONF_TOKEN_EXPIRES: 1900000000,
         CONF_SERVICE_ACCOUNT: service_account_json,
         CONF_FOLDER_ID: FOLDER_ID,
+        CONF_DONE_FOLDER_ID: "",
     }
     assert CONF_PASSWORD not in result["data"]
     assert result["result"].unique_id == ACCOUNT
@@ -292,7 +297,52 @@ async def test_reconfigure_drive_keeps_key(
     assert result["reason"] == "reconfigure_successful"
     assert entry.data[CONF_FOLDER_ID] == OTHER_FOLDER
     assert entry.data[CONF_SERVICE_ACCOUNT] == service_account_json
-    get_folder.assert_awaited_once_with(OTHER_FOLDER)
+    get_folder.assert_awaited_once_with(OTHER_FOLDER, remove=False)
+
+
+async def test_done_folder_checks_write_access(
+    hass: HomeAssistant,
+    bambu: FakeTransport,
+    entry: MockConfigEntry,
+) -> None:
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "drive"}
+    )
+    with patch(GET_FOLDER, side_effect=["Queue", DriveReadOnly()]):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_FOLDER_ID: FOLDER_ID, CONF_DONE_FOLDER_ID: OTHER_FOLDER},
+        )
+    assert result["errors"] == {CONF_DONE_FOLDER_ID: "read_only"}
+
+    with patch(GET_FOLDER, side_effect=[DriveReadOnly()]):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_FOLDER_ID: FOLDER_ID, CONF_DONE_FOLDER_ID: OTHER_FOLDER},
+        )
+    assert result["errors"] == {CONF_FOLDER_ID: "read_only"}
+
+    with patch(GET_FOLDER, return_value="Queue"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_FOLDER_ID: FOLDER_ID, CONF_DONE_FOLDER_ID: FOLDER_ID},
+        )
+    assert result["errors"] == {CONF_DONE_FOLDER_ID: "same_folder"}
+
+    with patch(GET_FOLDER, return_value="Folder") as get_folder:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_FOLDER_ID: FOLDER_ID,
+                CONF_DONE_FOLDER_ID: f"https://drive.google.com/drive/folders/{OTHER_FOLDER}",
+            },
+        )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_DONE_FOLDER_ID] == OTHER_FOLDER
+    assert get_folder.await_args_list[0].args == (FOLDER_ID,)
+    assert get_folder.await_args_list[0].kwargs == {"remove": True}
+    assert get_folder.await_args_list[1].kwargs == {"add": True}
 
 
 async def test_options_flow_reloads(

@@ -396,7 +396,8 @@ class FilamentPlannerOptionsFlow(OptionsFlowWithReload):
                 ),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        # The notification step follows: show "Next" instead of "Submit".
+        return self.async_show_form(step_id="init", data_schema=schema, last_step=False)
 
     async def async_step_notify(
         self, user_input: dict[str, Any] | None = None

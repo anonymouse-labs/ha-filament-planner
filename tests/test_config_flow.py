@@ -353,6 +353,7 @@ async def test_options_flow_reloads(
     calls = no_setup.call_count
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "init"
+    assert result["last_step"] is False
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {

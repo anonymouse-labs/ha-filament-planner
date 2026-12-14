@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 import logging
 import re
+import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -35,6 +36,9 @@ _LOGGER = logging.getLogger(__name__)
 
 UNKNOWN_PREFIX = "unknown_"
 SAVE_DELAY = 2
+# After a booking the printed file is still in the queue until it is moved
+# and synced. Balance alerts wait this long so it is not counted twice.
+SETTLE_SECONDS = 120
 
 
 @dataclass(slots=True)
@@ -126,6 +130,7 @@ class StockManager:
         self.needs = Needs()
         self.file_colors: dict[str, FileColor] = {}
         self.last_sync: SyncResult | None = None
+        self.settled_at: float = 0  # time.monotonic() after which balances are final
         # True once each source holds real data (stored or freshly fetched).
         self.spools_ready = False
         self.queue_ready = False
@@ -357,6 +362,7 @@ class StockManager:
             self.unknown_meta[match.group_id] = (match.material, match.color)
         groups = self.spools.data.groups if self.spools.data else {}
         result = self.ledger.deduct(job_id, mapped.grams, groups)
+        self.settled_at = time.monotonic() + SETTLE_SECONDS
         await self.async_flush()
         self.async_update()
         return result, mapped

@@ -110,6 +110,32 @@ async def test_negative_balance_once_then_rearm(
     assert len(sent.call_args_list) == 2
 
 
+async def test_balance_alert_waits_after_booking(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    bambu: FakeTransport,
+    drive: FakeDrive,
+    sent: MagicMock,
+) -> None:
+    _spools(bambu, BLACK)
+    await _setup(hass, entry)
+    manager = entry.runtime_data.manager
+    manager.settled_at = time.monotonic() + 120
+
+    # Negative right after a booking: held back, nothing sent.
+    _plate(drive, 150)
+    await _refresh(hass, entry)
+    await _wait(hass)
+    assert not sent.called
+
+    # After the settle time the balance is checked again.
+    manager.settled_at = 0
+    manager.async_update()
+    await _wait(hass)
+    assert len(sent.call_args_list) == 1
+    assert "PLA #000000" in _messages(sent)[0]
+
+
 async def test_alert_survives_restart_without_repeat(
     hass: HomeAssistant,
     entry: MockConfigEntry,

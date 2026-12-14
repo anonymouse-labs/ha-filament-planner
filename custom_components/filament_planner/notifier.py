@@ -71,6 +71,7 @@ class Notifier:
         self._texts: dict[str, str] = {}
         self._handled_sync: object = None
         self._flush_handle: CALLBACK_TYPE | None = None
+        self._settle_handle: CALLBACK_TYPE | None = None
 
     # Setup
 
@@ -112,6 +113,14 @@ class Notifier:
         if self._flush_handle:
             self._flush_handle()
             self._flush_handle = None
+        if self._settle_handle:
+            self._settle_handle()
+            self._settle_handle = None
+
+    @callback
+    def _on_settled(self, _now: Any) -> None:
+        self._settle_handle = None
+        self.async_evaluate()
 
     def _text(self, key: str, **values: Any) -> str:
         template = self._texts.get(f"notify_{key}", key)
@@ -137,8 +146,15 @@ class Notifier:
             if options.get(CONF_NOTIFY_NEW_SPOOL, True) and not sync.first:
                 lines.extend(self._new_spools(sync.new))
 
+        # Just booked: the printed file may still be in the queue, so balances
+        # are not final. Check again once the move and sync had time.
+        wait = manager.settled_at - time.monotonic()
+        if wait > 0 and self._settle_handle is None:
+            self._settle_handle = async_call_later(
+                self.hass, wait + 1, self._on_settled
+            )
         threshold = float(options.get(CONF_NOTIFY_LOW, 0) or 0)
-        for group_id, item in manager.state.items():
+        for group_id, item in {} if wait > 0 else manager.state.items():
             balance = round(item.balance, 1)
             values = {
                 "group": item.label,

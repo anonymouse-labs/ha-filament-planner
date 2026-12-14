@@ -18,7 +18,11 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.filament_planner.bambu_api import FILAMENT_PATH, Response
-from custom_components.filament_planner.const import CONF_TOKEN_EXPIRES, DOMAIN
+from custom_components.filament_planner.const import (
+    CONF_NOTIFY_CHAT_ID,
+    CONF_TOKEN_EXPIRES,
+    DOMAIN,
+)
 from custom_components.filament_planner.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -137,10 +141,13 @@ async def test_diagnostics_redacts(
     service_account_json: str,
 ) -> None:
     bambu.json("GET", FILAMENT_PATH, {"total": 3, "hits": HITS})
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_NOTIFY_CHAT_ID: "31612345678"}
+    )
     await _setup(hass, entry)
     diag = await async_get_config_entry_diagnostics(hass, entry)
     text = str(diag)
-    for secret in (ACCOUNT, TOKEN, "PRIVATE KEY", "AABBCC", "SERIAL1"):
+    for secret in (ACCOUNT, TOKEN, "PRIVATE KEY", "AABBCC", "SERIAL1", "31612345678"):
         assert secret not in text
     assert diag["spools"]["count"] == 3
     assert diag["spools"]["raw"][0]["color"] == "#006633FF"

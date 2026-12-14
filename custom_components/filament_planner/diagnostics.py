@@ -13,6 +13,7 @@ from .const import (
     CONF_ACCOUNT,
     CONF_DONE_FOLDER_ID,
     CONF_FOLDER_ID,
+    CONF_NOTIFY_CHAT_ID,
     CONF_SERVICE_ACCOUNT,
     CONF_TOKEN,
 )
@@ -23,6 +24,7 @@ TO_REDACT = {
     CONF_SERVICE_ACCOUNT,
     CONF_FOLDER_ID,
     CONF_DONE_FOLDER_ID,
+    CONF_NOTIFY_CHAT_ID,
     # Cloud spool record fields that identify a person or a device.
     "RFID",
     "rfid",
@@ -54,7 +56,7 @@ async def async_get_config_entry_diagnostics(
         },
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
-            "options": dict(entry.options),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "spools": {
             "last_update_success": data.spools.last_update_success,

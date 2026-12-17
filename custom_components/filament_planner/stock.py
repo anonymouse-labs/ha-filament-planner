@@ -59,6 +59,10 @@ class GroupState:
         return self.id.startswith(UNKNOWN_PREFIX)
 
     @property
+    def in_printer(self) -> bool:
+        return any(s["in_printer"] for s in self.spools)
+
+    @property
     def balance(self) -> float:
         return self.stock - self.needed
 

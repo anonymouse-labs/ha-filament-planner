@@ -10,6 +10,10 @@ Rules per printer (ha-bambulab `print_status`):
 - idle, init without finish or failed: drop the job, book nothing.
 - offline, unknown, unavailable: keep the job, the printer may just be gone.
 - any other value: keep the job and log it.
+- a new task name while printing is another name for the same print, unless
+  it matches another sliced file or a new print started (prepare or slicing
+  after running, or progress dropped).
+  ha-bambulab 3.0.1 shows a MakerWorld model name once the cloud task loads.
 A job is booked once: the ledger refuses a job id it has already booked.
 """
 
@@ -255,18 +259,43 @@ class PrintTracker:
         name = self._state(serial, "subtask_name") or ""
         return "" if name.lower() in NO_NAME else normalize_name(name)
 
+    def _new_print(self, job: Job, serial: str, status: str | None) -> bool:
+        """True when the printer reports another print than this job."""
+        subtask = self._subtask(serial)
+        known = {job.subtask, *map(normalize_name, job.names)}
+        if not job.subtask or not subtask or subtask in known:
+            return False
+        if status in ("finish", "failed"):
+            # The name changed while nothing was watching: another print ended.
+            return True
+        # Folder only: a printed file kept in memory may share the model name.
+        data = self._manager.queue.data
+        if data and any(
+            normalize_name(f.name) == subtask and f.name != job.file
+            for f in data.sliced
+        ):
+            return True  # the new name is another sliced file
+        if not job.running:
+            return False
+        if status in ("prepare", "slicing"):
+            return True
+        try:
+            # Unavailable during a reconnect is not a drop.
+            return float(self._state(serial, "print_progress") or "") < job.progress
+        except ValueError:
+            return False
+
     @callback
     def _on_detail(self, serial: str) -> None:
         job = self.jobs.get(serial)
         if job is None:
             return
-        subtask = self._subtask(serial)
-        if job.subtask and subtask and subtask != job.subtask:
+        status = self._state(serial, "print_status")
+        if self._new_print(job, serial, status):
             # Another print is running now: let the status logic decide.
-            status = self._state(serial, "print_status")
             self._task(self._async_status(serial, status))
             return
-        job.subtask = job.subtask or subtask
+        job.subtask = job.subtask or self._subtask(serial)
         if job.running:
             job.progress = max(job.progress, self._progress(serial))
         for name in self._names(serial):
@@ -303,7 +332,7 @@ class PrintTracker:
         if status in ACTIVE:
             names = self._names(serial)
             subtask = self._subtask(serial)
-            if job is not None and job.subtask and subtask and subtask != job.subtask:
+            if job is not None and self._new_print(job, serial, status):
                 # A new print started while the old one never ended: book nothing.
                 self._set_last(job, "missed_end")
                 del self.jobs[serial]
@@ -320,8 +349,7 @@ class PrintTracker:
                 job.running = True
             self._on_detail(serial)
         elif status in ("finish", "failed") and job is not None:
-            subtask = self._subtask(serial)
-            if job.subtask and subtask and subtask != job.subtask:
+            if self._new_print(job, serial, status):
                 # The printer reports the end of another print.
                 self._set_last(job, "missed_end", status=status)
                 del self.jobs[serial]

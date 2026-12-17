@@ -378,6 +378,76 @@ async def test_subtask_change_while_running(
     assert _remaining(entry) == {1: 1000, 2: 997}
 
 
+async def test_unknown_name_with_progress_drop_is_new_print(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    await _setup(hass, entry)
+    await _start(hass)
+    _set(hass, "print_progress", 50)
+    await hass.async_block_till_done()
+    _set(hass, "print_progress", 2)
+    _set(hass, "subtask_name", "Not sliced here")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _last(entry)["result"] == "missed_end"
+    await _status(hass, "finish")
+    assert _remaining(entry) == {1: 1000, 2: 1000}
+
+
+async def test_task_name_change_while_running_is_same_print(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    # ha-bambulab 3.0.1 swaps in the MakerWorld model name once the cloud
+    # task has loaded; the print and its file stay the same.
+    await _setup(hass, entry)
+    await _start(hass)
+    _set(hass, "print_progress", 20)
+    await hass.async_block_till_done()
+    # Progress is unavailable during a reconnect: that is not a drop.
+    _set(hass, "print_progress", "unavailable")
+    _set(hass, "subtask_name", "Gear box model")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    _set(hass, "print_progress", 21)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _status(hass, "finish")
+    assert _last(entry)["result"] == "booked"
+    assert "Gear box model" in _last(entry)["names"]
+    assert _remaining(entry) == {1: 984.98, 2: 988.88}
+
+
+async def test_task_name_change_during_prepare_is_same_print(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    # The cloud task usually loads at the start, before 'running'.
+    await _setup(hass, entry)
+    _set(hass, "subtask_name", NAME)
+    _set(hass, "gcode_file", "/data/Metadata/plate_1.gcode")
+    await _status(hass, "prepare")
+    _set(hass, "subtask_name", "Gear box model")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _status(hass, "running")
+    await _status(hass, "finish")
+    assert _last(entry)["result"] == "booked"
+    assert _remaining(entry) == {1: 984.98, 2: 988.88}
+
+
+async def test_task_name_of_a_printed_file_is_same_print(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_data: FakeDrive
+) -> None:
+    # An earlier print of the model left its file in memory, not in the folder.
+    old = build_3mf(slice_info([[("PLA", "#898989", 3)]]))
+    setup_data.add("f2", "Gear box model.gcode.3mf", old)
+    await _setup(hass, entry)
+    setup_data.listing = [f for f in setup_data.listing if f.id != "f2"]
+    await entry.runtime_data.queue.async_refresh()
+    assert "gearboxmodel" in entry.runtime_data.queue.known
+    await _start(hass)
+    _set(hass, "subtask_name", "Gear box model")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await _status(hass, "finish")
+    assert _last(entry)["file"] == FILE
+    assert _remaining(entry) == {1: 984.98, 2: 988.88}
+
+
 async def test_no_printer(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     registry = er.async_get(hass)
     for reg_entry in list(registry.entities.values()):

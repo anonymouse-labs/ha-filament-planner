@@ -92,6 +92,7 @@ class FileColorSelect(FilamentPlannerEntity, SelectEntity):
             "method": match.method.value,
             "counted_as": self._label(match.group_id) if match.matched else None,
             "files": color.files,
+            "in_printer": self._in_printer(match.group_id) if match.matched else False,
         }
         if match.distance is not None:
             attrs["distance"] = match.distance
@@ -101,6 +102,10 @@ class FileColorSelect(FilamentPlannerEntity, SelectEntity):
             attrs["nearest"] = self._label(color.suggestion[0])
             attrs["nearest_distance"] = color.suggestion[1]
         return attrs
+
+    def _in_printer(self, group_id: str) -> bool:
+        item = self.manager.state.get(group_id)
+        return item.in_printer if item else False
 
     def _label(self, group_id: str) -> str:
         item = self.manager.state.get(group_id)

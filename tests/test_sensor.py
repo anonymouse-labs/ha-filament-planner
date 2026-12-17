@@ -595,9 +595,11 @@ async def test_one_select_per_color_and_filament_profile(
     ivory_select = hass.states.get(selects["gfa01"])
     assert ivory_select.attributes["filament_id"] == "GFA01"
     assert ivory_select.attributes["counted_as"] == "PLA #FFFFFF Ivory"
+    assert ivory_select.attributes["in_printer"] is False
     assert ivory_select.attributes["files"] == ["022.gcode.3mf"]
     assert ivory_select.name == "Filament Planner PLA #FFFFFF GFA01 in files"
     assert hass.states.get(selects["gfl99"]).attributes["files"] == ["03.gcode.3mf"]
+    assert hass.states.get(selects["gfl99"]).attributes["in_printer"] is True
 
     # A fixed choice for one profile leaves the other profile alone.
     await hass.services.async_call(

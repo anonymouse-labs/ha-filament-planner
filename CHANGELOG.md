@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-17
+
 ### Added
 
 - The `… in files` select has an `in_printer` attribute: `true` when the spool group it counts on is loaded in the AMS. Use it in a dashboard to show which queued colors can print now.
